@@ -1,0 +1,259 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --color-background: #ffffff;
+  --color-ivory: #faf9f5;
+  --color-butter: #f8e7a1;
+  --color-gold: #d6a72c;
+  --color-charcoal: #30312d;
+  --color-warm-gray: #77766f;
+  --color-border: #eae8e0;
+  background: var(--color-background);
+}
+
+html {
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-charcoal);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:not(:disabled) {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+button:not(:disabled):active {
+  transform: translateY(0) scale(0.985);
+}
+
+input {
+  transition:
+    border-color 200ms ease,
+    box-shadow 220ms ease,
+    background-color 200ms ease;
+}
+
+.auth-screen input:focus {
+  border-color: var(--color-gold);
+  box-shadow:
+    0 0 0 4px rgb(248 231 161 / 68%),
+    0 0 20px rgb(214 167 44 / 16%);
+}
+
+::selection {
+  background: var(--color-butter);
+}
+
+.page-enter {
+  animation: page-enter 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.page-nav-enter {
+  animation: nav-enter 520ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both;
+}
+
+.auth-card-enter {
+  animation: card-enter 650ms cubic-bezier(0.2, 0.7, 0.2, 1) 80ms both;
+}
+
+.landing-card-enter {
+  animation: card-enter 650ms cubic-bezier(0.2, 0.7, 0.2, 1) 140ms both;
+}
+
+.stagger-list > * {
+  animation: card-enter 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.stagger-list > :nth-child(1) {
+  animation-delay: 240ms;
+}
+
+.stagger-list > :nth-child(2) {
+  animation-delay: 340ms;
+}
+
+.dashboard-panel-enter {
+  animation: card-enter 650ms cubic-bezier(0.2, 0.7, 0.2, 1) 140ms both;
+}
+
+.dashboard-detail-enter {
+  animation: card-enter 620ms cubic-bezier(0.2, 0.7, 0.2, 1) 300ms both;
+}
+
+.motion-button {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.motion-button:hover {
+  transform: translateY(-2px);
+}
+
+.motion-button:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.message-enter {
+  animation: success-enter 300ms ease-out both;
+}
+
+.auth-screen {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(248 231 161 / 48%), transparent 48%),
+    linear-gradient(145deg, #ffffff 0%, #faf9f5 54%, #ffffff 100%);
+  color: var(--color-charcoal);
+}
+
+.auth-glow {
+  z-index: -1;
+  overflow: hidden;
+}
+
+.ambient-background::before,
+.ambient-background::after,
+.auth-glow::before,
+.auth-glow::after {
+  position: absolute;
+  width: min(68vw, 680px);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  content: "";
+  filter: blur(18px);
+  will-change: transform;
+}
+
+.ambient-background::before,
+.auth-glow::before {
+  top: -38%;
+  left: -20%;
+  background: radial-gradient(circle, rgb(248 231 161 / 66%), transparent 68%);
+  animation: ambient-drift 28s ease-in-out infinite alternate;
+}
+
+.ambient-background::after,
+.auth-glow::after {
+  right: -24%;
+  bottom: -48%;
+  background: radial-gradient(circle, rgb(214 167 44 / 18%), transparent 68%);
+  animation: ambient-drift-reverse 34s ease-in-out infinite alternate;
+}
+
+.ambient-background {
+  z-index: 0;
+  overflow: hidden;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nav-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ambient-drift {
+  from {
+    transform: translate3d(-1.5%, -1%, 0) scale(0.98);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.04);
+  }
+}
+
+@keyframes ambient-drift-reverse {
+  from {
+    transform: translate3d(2%, 1%, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(-4%, -3%, 0) scale(0.97);
+  }
+}
+
+.success-notice {
+  animation: success-enter 320ms ease-out both;
+}
+
+.success-check {
+  animation: success-check 280ms ease-out 80ms both;
+}
+
+@keyframes success-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes success-check {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -6,6 +6,7 @@ interface PublicUser {
   id: number;
   name: string;
   email: string;
+  role: "writer" | "admin";
   created_at: Date;
 }
 
@@ -47,6 +48,11 @@ authRouter.post("/register", async (req, res) => {
   const email = body.email.trim().toLowerCase();
   const { password } = body;
 
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (adminEmail && email === adminEmail) {
+    return res.status(403).json({ message: "This reserved Admin email cannot be used for public registration" });
+  }
+
   if (!name || !email || !password) {
     return res.status(400).json({ message: "Name, email, and password are required" });
   }
@@ -65,7 +71,7 @@ authRouter.post("/register", async (req, res) => {
     const result = await pool.query<PublicUser>(
       `INSERT INTO users (name, email, password)
        VALUES ($1, $2, $3)
-       RETURNING id, name, email, created_at`,
+       RETURNING id, name, email, role, created_at`,
       [name, email, passwordHash]
     );
 
@@ -85,8 +91,13 @@ authRouter.post("/register", async (req, res) => {
 
 authRouter.post("/login", async (req, res) => {
   const body: unknown = req.body;
-  if (!isRecord(body) || typeof body.email !== "string" || typeof body.password !== "string") {
-    return res.status(400).json({ message: "Email and password are required" });
+  if (
+    !isRecord(body) ||
+    typeof body.email !== "string" ||
+    typeof body.password !== "string" ||
+    (body.requestedRole !== "writer" && body.requestedRole !== "admin")
+  ) {
+    return res.status(400).json({ message: "Email, password, and a valid login role are required" });
   }
 
   const email = body.email.trim().toLowerCase();
@@ -97,7 +108,7 @@ authRouter.post("/login", async (req, res) => {
 
   try {
     const result = await pool.query<LoginUser>(
-      "SELECT id, name, email, password, created_at FROM users WHERE email = $1",
+      "SELECT id, name, email, password, role, created_at FROM users WHERE email = $1",
       [email]
     );
     const user = result.rows[0];
@@ -110,9 +121,13 @@ authRouter.post("/login", async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
+    if (user.role !== body.requestedRole) {
+      return res.status(403).json({ message: "This account does not have the selected login role" });
+    }
+
     return res.status(200).json({
       message: "Login successful",
-      user: { id: user.id, name: user.name, email: user.email },
+      user: { id: user.id, name: user.name, email: user.email, role: user.role },
     });
   } catch {
     console.error("Login request failed");

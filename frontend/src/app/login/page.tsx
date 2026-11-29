@@ -19,6 +19,7 @@ export default function Login() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState("");
+  const [requestedRole, setRequestedRole] = useState<"writer" | "admin">("writer");
   const registered = useSyncExternalStore(subscribeToPopState, getRegisteredQueryParam, () => false);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -33,16 +34,24 @@ export default function Login() {
         const result = await signIn("credentials", {
           email,
           password,
+          requestedRole,
           redirect: false,
-          redirectTo: "/dashboard",
+          redirectTo: requestedRole === "writer" ? "/dashboard" : "/admin/dashboard",
         });
 
         if (result?.error) {
+          const errorCode = result.url
+            ? new URL(result.url, window.location.origin).searchParams.get("code")
+            : null;
+          if (errorCode === "role_mismatch") {
+            setMessage(`This account is not registered as a ${requestedRole}. Choose the correct login option.`);
+            return;
+          }
           setMessage("The email or password is incorrect. Please try again.");
           return;
         }
 
-        router.replace("/dashboard");
+        router.replace(requestedRole === "writer" ? "/dashboard" : "/admin/dashboard");
         router.refresh();
       } catch {
         setMessage("We could not reach the sign-in service. Please try again.");
@@ -94,6 +103,35 @@ export default function Login() {
         )}
 
         <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+          <fieldset className="space-y-2">
+            <legend className="block text-sm font-semibold text-[#30312D]">Sign in as</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {([
+                ["writer", "Writer Login"],
+                ["admin", "Admin Login"],
+              ] as const).map(([role, label]) => (
+                <label
+                  className={`cursor-pointer rounded-xl border px-4 py-3 text-center text-sm font-semibold transition ${
+                    requestedRole === role
+                      ? "border-[#D6A72C] bg-[#F8E7A1]/50 text-[#30312D]"
+                      : "border-[#EAE8E0] bg-white text-[#77766F] hover:border-[#D6A72C]"
+                  }`}
+                  key={role}
+                >
+                  <input
+                    checked={requestedRole === role}
+                    className="sr-only"
+                    name="requestedRole"
+                    onChange={() => setRequestedRole(role)}
+                    type="radio"
+                    value={role}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="space-y-2">
             <label className="block text-sm font-semibold text-[#30312D]" htmlFor="email">
               Email address

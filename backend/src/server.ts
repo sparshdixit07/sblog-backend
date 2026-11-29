@@ -2,6 +2,7 @@ import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import { initializeDatabase, pool } from "./db.js";
 import authRouter from "./routes/auth.js";
+import blogsRouter from "./routes/blogs.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 5000);
@@ -15,11 +16,15 @@ app.disable("x-powered-by");
 app.use(
   cors({
     origin: frontendUrl,
-    methods: ["GET", "POST"],
-    allowedHeaders: ["Content-Type"],
+    methods: ["GET", "POST", "PATCH"],
+    allowedHeaders: [
+      "Content-Type",
+      "X-Internal-Api-Secret",
+      "X-Authenticated-User-Id",
+    ],
   })
 );
-app.use(express.json({ limit: "10kb" }));
+app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", async (_req, res) => {
   try {
@@ -32,6 +37,7 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/blogs", blogsRouter);
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   const status =

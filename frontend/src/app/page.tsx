@@ -24,6 +24,12 @@ export default async function Home() {
           </Link>
           <nav aria-label="Main navigation" className="flex items-center gap-3">
             <Link
+              className="rounded-lg px-2 py-2.5 text-sm font-semibold text-[#77766F] transition-colors hover:text-[#30312D]"
+              href="/blogs"
+            >
+              Published blogs
+            </Link>
+            <Link
               className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#77766F] transition-colors hover:text-[#30312D]"
               href="/login"
             >

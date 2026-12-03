@@ -1,110 +1,58 @@
-import bcrypt from "bcryptjs";
 import "dotenv/config";
 import { Pool } from "pg";
 
-const connectionString = process.env.DATABASE_URL;
+const configuredConnectionString = process.env.DATABASE_URL;
 
-if (!connectionString) {
+if (!configuredConnectionString) {
   throw new Error("DATABASE_URL must be configured");
 }
 
+const databaseUrl = new URL(configuredConnectionString);
+const sslMode = databaseUrl.searchParams.get("sslmode")?.toLowerCase();
+const localHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+const isLocalDatabase = localHosts.has(databaseUrl.hostname.toLowerCase());
+if (sslMode === "disable" && !isLocalDatabase) {
+  throw new Error("TLS may only be disabled for a local development database");
+}
+if (
+  sslMode &&
+  !["disable", "require", "verify-ca", "verify-full"].includes(sslMode)
+) {
+  throw new Error("DATABASE_URL must require TLS for remote databases");
+}
+databaseUrl.searchParams.delete("sslmode");
+
 export const pool = new Pool({
-  connectionString,
-  ssl: {
-    rejectUnauthorized: false,
-  },
+  connectionString: databaseUrl.toString(),
+  ssl: isLocalDatabase && (!sslMode || sslMode === "disable")
+    ? false
+    : { rejectUnauthorized: true },
   connectionTimeoutMillis: 10_000,
 });
 
-export async function initializeDatabase(): Promise<void> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS users (
-      id SERIAL PRIMARY KEY,
-      name VARCHAR(100) NOT NULL,
-      email VARCHAR(255) UNIQUE NOT NULL,
-      password TEXT NOT NULL,
-      role VARCHAR(20) NOT NULL DEFAULT 'writer',
-      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )
+export async function verifyDatabaseSchema(): Promise<void> {
+  const result = await pool.query<{ ready: boolean }>(`
+    SELECT
+      to_regclass('public.users') IS NOT NULL
+      AND to_regclass('public.blogs') IS NOT NULL
+      AND to_regclass('public.mobile_sessions') IS NOT NULL
+      AND to_regclass('public.mobile_refresh_tokens') IS NOT NULL
+      AND to_regclass('public.password_reset_tokens') IS NOT NULL
+      AND to_regclass('public.user_preferences') IS NOT NULL
+      AND to_regclass('public.notifications') IS NOT NULL
+      AND to_regclass('public.admin_activity') IS NOT NULL
+      AND to_regclass('public.api_rate_limits') IS NOT NULL
+      AND to_regclass('public.email_outbox') IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_active'
+      )
+      AND EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'blogs' AND column_name = 'category'
+      ) AS ready
   `);
-  await pool.query(`
-    ALTER TABLE users
-      ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'writer'
-  `);
-  await pool.query("UPDATE users SET role = 'writer' WHERE role IS NULL");
-  await pool.query(`
-    ALTER TABLE users
-      ALTER COLUMN role SET DEFAULT 'writer',
-      ALTER COLUMN role SET NOT NULL
-  `);
-  await pool.query(`
-    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check
-  `);
-  await pool.query("UPDATE users SET role = 'admin' WHERE role = 'reviewer'");
-  await pool.query("UPDATE users SET role = 'writer' WHERE role NOT IN ('writer', 'admin')");
-  await pool.query(`
-    ALTER TABLE users
-      ADD CONSTRAINT users_role_check CHECK (role IN ('writer', 'admin'))
-  `);
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS blogs (
-      id SERIAL PRIMARY KEY,
-      title VARCHAR(200) NOT NULL,
-      content TEXT NOT NULL,
-      author_id INTEGER NOT NULL REFERENCES users(id),
-      reviewer_id INTEGER REFERENCES users(id),
-      status VARCHAR(20) NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'pending_review', 'published', 'rejected')),
-      review_note TEXT,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      submitted_at TIMESTAMPTZ,
-      published_at TIMESTAMPTZ,
-      reviewed_at TIMESTAMPTZ
-    )
-  `);
-  await pool.query(`
-    ALTER TABLE blogs
-      ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS blogs_author_updated_at_idx
-      ON blogs (author_id, updated_at DESC)
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS blogs_status_submitted_at_idx
-      ON blogs (status, submitted_at DESC)
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS blogs_reviewer_status_idx
-      ON blogs (reviewer_id, status)
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS blogs_status_published_at_idx
-      ON blogs (status, published_at DESC)
-  `);
-
-  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  if (!adminEmail || !adminPassword) {
-    throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD must be configured");
-  }
-
-  const existingAdmin = await pool.query<{ id: number }>(
-    "SELECT id FROM users WHERE email = $1",
-    [adminEmail]
-  );
-  if (existingAdmin.rows.length === 0) {
-    const passwordHash = await bcrypt.hash(adminPassword, 12);
-    await pool.query(
-      `INSERT INTO users (name, email, password, role)
-       VALUES ('Base Auth Admin', $1, $2, 'admin')`,
-      [adminEmail, passwordHash]
-    );
-  } else {
-    await pool.query(
-      "UPDATE users SET role = 'admin' WHERE id = $1",
-      [existingAdmin.rows[0]?.id]
-    );
+  if (!result.rows[0]?.ready) {
+    throw new Error("Required database migrations are not applied");
   }
 }

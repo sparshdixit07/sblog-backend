@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { pool } from "../db.js";
+import { databaseRateLimit } from "../middleware/database-rate-limit.js";
 
 interface PublicUser {
   id: number;
@@ -33,7 +34,10 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-authRouter.post("/register", async (req, res) => {
+authRouter.post(
+  "/register",
+  databaseRateLimit("web-register", 5, 60 * 60 * 1000),
+  async (req, res) => {
   const body: unknown = req.body;
   if (
     !isRecord(body) ||
@@ -87,9 +91,13 @@ authRouter.post("/register", async (req, res) => {
     console.error("Registration request failed");
     return res.status(500).json({ message: "Internal server error" });
   }
-});
+  }
+);
 
-authRouter.post("/login", async (req, res) => {
+authRouter.post(
+  "/login",
+  databaseRateLimit("web-login", 10, 15 * 60 * 1000),
+  async (req, res) => {
   const body: unknown = req.body;
   if (
     !isRecord(body) ||
@@ -107,14 +115,15 @@ authRouter.post("/login", async (req, res) => {
   }
 
   try {
-    const result = await pool.query<LoginUser>(
-      "SELECT id, name, email, password, role, created_at FROM users WHERE email = $1",
+    const result = await pool.query<LoginUser & { is_active: boolean }>(
+      "SELECT id, name, email, password, role, created_at, is_active FROM users WHERE email = $1",
       [email]
     );
     const user = result.rows[0];
 
     if (
       !user ||
+      !user.is_active ||
       Buffer.byteLength(password, "utf8") > 72 ||
       !(await bcrypt.compare(password, user.password))
     ) {
@@ -128,7 +137,8 @@ authRouter.post("/login", async (req, res) => {
     return res.status(200).json({
       message: "Login successful",
       user: { id: user.id, name: user.name, email: user.email, role: user.role },
-    });
+      }
+    );
   } catch {
     console.error("Login request failed");
     return res.status(500).json({ message: "Internal server error" });
